@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Numerik Pro | Jacobi Linear Solver</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --primary: #0E7C7B;
+            --primary-hover: #0D9488;
+            --primary-bg: rgba(13, 148, 136, 0.1);
+            --x1-color: #DC2626;
+            --x2-color: #0891B2;
+            --x3-color: #D97706;
+            --bg-body: #F0F4F8;
+            --bg-card: #FFFFFF;
+            --bg-input: #F8FAFC;
+            --border-color: #CBD5E1;
+            --text-main: #1E293B;
+            --text-muted: #64748B;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            overflow-x: hidden;
+        }
+
+        .text-dark {
+            color: var(--text-main) !important;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes pulseSoft {
+            0% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(13, 148, 136, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(13, 148, 136, 0); }
+        }
+
+        .animate-fade-up {
+            animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .dashboard-container {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 24px;
+            padding: 32px 24px;
+            max-width: 1600px;
+            margin: 0 auto;
+            min-height: 100vh;
+        }
+
+        @media (max-width: 992px) {
+            .dashboard-container { grid-template-columns: 1fr; }
+        }
+
+        .modern-card {
+            background: var(--bg-card);
+            border-radius: 24px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+            padding: 32px;
+            transition: transform 0.3s ease, border-color 0.3s ease;
+        }
+
+        .modern-card:hover {
+            border-color: #94A3B8;
+        }
+
+        .form-control {
+            border-radius: 12px;
+            border: 1.5px solid var(--border-color);
+            padding: 12px 16px;
+            font-size: 0.95rem;
+            transition: all 0.25s ease;
+            background-color: var(--bg-input);
+            color: var(--text-main);
+        }
+        
+        .form-control:focus {
+            border-color: var(--primary);
+            background-color: var(--bg-card);
+            color: var(--text-main);
+            box-shadow: 0 0 0 4px var(--primary-bg);
+            transform: translateY(-1px);
+        }
+
+        .matrix-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+        
+        .matrix-input {
+            text-align: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .matrix-label {
+            text-align: center;
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .btn-hitung {
+            background: var(--primary);
+            color: #FFFFFF;
+            border-radius: 14px;
+            padding: 16px;
+            font-weight: 700;
+            font-size: 1.05rem;
+            letter-spacing: 0.5px;
+            border: none;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-hitung:hover {
+            background: var(--primary-hover);
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px -10px rgba(13, 148, 136, 0.5);
+            animation: pulseSoft 1.5s infinite;
+            color: #FFFFFF;
+        }
+
+        .scrollable-box::-webkit-scrollbar { width: 8px; height: 8px; }
+        .scrollable-box::-webkit-scrollbar-track { background: var(--bg-input); border-radius: 8px; }
+        .scrollable-box::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 8px; }
+        .scrollable-box::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+        .table-responsive {
+            border-radius: 16px;
+            border: 1px solid var(--border-color);
+            max-height: 400px;
+            overflow-y: auto;
+            background: var(--bg-input);
+        }
+        
+        table th {
+            position: sticky;
+            top: 0;
+            background: #EFF6FF !important;
+            backdrop-filter: blur(4px);
+            z-index: 10;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            padding: 16px !important;
+            border-bottom: 1px solid var(--border-color);
+        }
+        
+        table td {
+            padding: 14px !important;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.95rem;
+            color: var(--text-main);
+            border-bottom: 1px solid var(--border-color);
+            background-color: transparent !important;
+        }
+
+        .table-hover tbody tr:hover td {
+            background-color: #F1F5F9 !important;
+            color: var(--text-main);
+        }
+
+        .row-success { background-color: rgba(13, 148, 136, 0.08) !important; }
+        .row-success td { color: var(--primary) !important; font-weight: 600; }
+        
+        .chart-container {
+            height: 400px;
+            width: 100%;
+            margin-bottom: 24px;
+            padding: 20px;
+            border-radius: 20px;
+            border: 1.5px dashed var(--border-color);
+            background: var(--bg-input);
+            transition: all 0.3s ease;
+        }
+
+        .chart-container:hover { border-color: var(--primary-hover); }
+
+        .stat-card {
+            border-left: 5px solid var(--primary);
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-left-width: 5px;
+            border-radius: 16px;
+            padding: 20px;
+            transition: transform 0.3s ease;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .stat-card:hover { transform: translateY(-5px); }
+
+        .step-card {
+            background: #FFFFFF;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border-color);
+            transition: all 0.2s;
+        }
+        .step-card:hover { border-color: var(--primary-hover); }
+
+        .custom-container-bg { background-color: var(--bg-input); }
+
+        .matrix-grid-with-label {
+            display: grid;
+            grid-template-columns: 52px repeat(3, 1fr);
+            gap: 10px;
+            align-items: center;
+        }
+
+        .row-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-align: center;
+            padding: 6px 4px;
+            border-radius: 8px;
+            letter-spacing: 0.3px;
+        }
+        .row-label-1 { background: rgba(220, 38, 38, 0.1); color: #DC2626; }
+        .row-label-2 { background: rgba(8, 145, 178, 0.1); color: #0891B2; }
+        .row-label-3 { background: rgba(217, 119, 6, 0.1); color: #D97706; }
+
+        .eq-preview-box {
+            border-radius: 14px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-input);
+            padding: 14px 16px;
+            margin-bottom: 10px;
+        }
+        .eq-preview-box:last-child { margin-bottom: 0; }
+        .eq-line {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.88rem;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .eq-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            margin-right: 6px;
+            white-space: nowrap;
+        }
+        .eq-badge-1 { background: rgba(220, 38, 38, 0.1); color: #DC2626; }
+        .eq-badge-2 { background: rgba(8, 145, 178, 0.1); color: #0891B2; }
+        .eq-badge-3 { background: rgba(217, 119, 6, 0.1); color: #D97706; }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-container">
+    <div class="sidebar d-flex flex-column gap-4">
+        <div class="modern-card animate-fade-up" style="animation-delay: 0.1s;">
+            <div class="d-flex align-items-center gap-3 mb-1">
+                <div class="p-2 rounded-3" style="background-color: var(--primary-bg); color: var(--primary);">
+                    <i class="bi bi-calculator-fill fs-4"></i>
+                </div>
+                <h4 class="fw-bold mb-0 text-dark">Sistem Linier</h4>
+            </div>
+            <p class="text-muted small mb-4 mt-2">Metode Iterasi Jacobi (Ordo 3x3)</p>
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold text-muted">Matriks Koefisien (A)</label>
+                <div class="p-3 rounded-4 border custom-container-bg" style="border-color: var(--border-color) !important;">
+                    <div class="matrix-grid-with-label mb-2">
+                        <div></div>
+                        <div class="matrix-label">x₁</div>
+                        <div class="matrix-label">x₂</div>
+                        <div class="matrix-label">x₃</div>
+                    </div>
+                    <div class="matrix-grid-with-label mb-2">
+                        <div class="row-label row-label-1">Pers. 1</div>
+                        <input type="number" id="a00" class="form-control matrix-input" value="6" oninput="updateEquationPreview()">
+                        <input type="number" id="a01" class="form-control matrix-input" value="-3" oninput="updateEquationPreview()">
+                        <input type="number" id="a02" class="form-control matrix-input" value="-2" oninput="updateEquationPreview()">
+                    </div>
+                    <div class="matrix-grid-with-label mb-2">
+                        <div class="row-label row-label-2">Pers. 2</div>
+                        <input type="number" id="a10" class="form-control matrix-input" value="2" oninput="updateEquationPreview()">
+                        <input type="number" id="a11" class="form-control matrix-input" value="5" oninput="updateEquationPreview()">
+                        <input type="number" id="a12" class="form-control matrix-input" value="-4" oninput="updateEquationPreview()">
+                    </div>
+                    <div class="matrix-grid-with-label">
+                        <div class="row-label row-label-3">Pers. 3</div>
+                        <input type="number" id="a20" class="form-control matrix-input" value="1" oninput="updateEquationPreview()">
+                        <input type="number" id="a21" class="form-control matrix-input" value="-3" oninput="updateEquationPreview()">
+                        <input type="number" id="a22" class="form-control matrix-input" value="5" oninput="updateEquationPreview()">
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold text-muted">Vektor Konstanta (B)</label>
+                <div class="matrix-grid-with-label p-3 rounded-4 border custom-container-bg" style="border-color: var(--border-color) !important;">
+                    <div></div>
+                    <input type="number" id="b0" class="form-control matrix-input" value="38" oninput="updateEquationPreview()">
+                    <input type="number" id="b1" class="form-control matrix-input" value="28" oninput="updateEquationPreview()">
+                    <input type="number" id="b2" class="form-control matrix-input" value="4" oninput="updateEquationPreview()">
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold text-muted d-flex align-items-center gap-2">
+                    <i class="bi bi-eye-fill" style="color: var(--primary); font-size:0.9rem;"></i>
+                    Pratinjau Sistem Persamaan
+                </label>
+                <div id="eqPreview"></div>
+            </div>
+
+            <hr class="text-muted opacity-25 mb-4">
+
+            <div class="row g-3 mb-4">
+                <div class="col-6">
+                    <label class="form-label fw-semibold text-muted">Toleransi (ε)</label>
+                    <input type="number" step="any" id="tolInput" class="form-control fw-bold text-center" value="0.0001">
+                </div>
+                <div class="col-6">
+                    <label class="form-label fw-semibold text-muted">Max Iterasi</label>
+                    <input type="number" id="iterInput" class="form-control fw-bold text-center" value="50">
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold text-muted d-flex justify-content-between align-items-center">
+                    Tebakan Awal (X₀)
+                </label>
+                <div class="d-flex gap-2">
+                    <input type="number" id="x0_1" class="form-control text-center" value="0" placeholder="x₁">
+                    <input type="number" id="x0_2" class="form-control text-center" value="0" placeholder="x₂">
+                    <input type="number" id="x0_3" class="form-control text-center" value="0" placeholder="x₃">
+                </div>
+            </div>
+
+            <button id="btnEksekusi" class="btn btn-hitung w-100 d-flex justify-content-center align-items-center gap-2" onclick="handleCalculate()">
+                <i class="bi bi-magic fs-5"></i>
+                <span>Jalankan Analisis</span>
+                <div id="loadingSpinner" class="spinner-border spinner-border-sm d-none" role="status"></div>
+            </button>
+            
+            <div id="errorAlert" class="alert mt-4 d-none py-2 small mb-0 rounded-3 shadow-sm border-0" style="background-color: rgba(220, 38, 38, 0.1); color: #B91C1C; border: 1px solid rgba(220, 38, 38, 0.25) !important;"></div>
+            <div id="warningAlert" class="alert mt-4 d-none py-2 small mb-0 rounded-3 shadow-sm border-0" style="background-color: rgba(217, 119, 6, 0.1); color: #92400E; border: 1px solid rgba(217, 119, 6, 0.25) !important;"></div>
+        </div>
+    </div>
+
+    <div class="main-content d-flex flex-column gap-4">
+        
+        <div id="emptyState" class="modern-card d-flex flex-column align-items-center justify-content-center text-center h-100 animate-fade-up" style="animation-delay: 0.2s;">
+            <div class="mb-4 position-relative">
+                <i class="bi bi-graph-up-arrow opacity-25" style="font-size: 6rem; color: var(--primary);"></i>
+                <i class="bi bi-braces text-dark position-absolute top-50 start-50 translate-middle" style="font-size: 2.5rem;"></i>
+            </div>
+            <h3 class="fw-bold text-dark mb-2">Visualisasi Konvergensi Jacobi</h3>
+            <p class="text-muted max-w-md fs-5">Sistem akan menyelesaikan 3 persamaan linier secara simultan. Masukkan parameter di sebelah kiri untuk melihat animasinya.</p>
+        </div>
+
+        <div id="resultArea" class="d-none d-flex flex-column gap-4">
+            
+            <div class="row g-3">
+                <div class="col-md-4 animate-fade-up" style="animation-delay: 0.1s;">
+                    <div class="stat-card text-center py-3">
+                        <p class="text-muted small mb-1 fw-bold tracking-wider">STATUS ITERASI</p>
+                        <h4 class="fw-bold mb-0" id="statusRes">-</h4>
+                    </div>
+                </div>
+                <div class="col-md-4 animate-fade-up" style="animation-delay: 0.2s;">
+                    <div class="stat-card text-center py-3" style="border-left-color: var(--x2-color);">
+                        <p class="text-muted small mb-1 fw-bold tracking-wider">TOTAL ITERASI</p>
+                        <h4 class="fw-bold mb-0 text-dark" id="iterRes">-</h4>
+                    </div>
+                </div>
+                <div class="col-md-4 animate-fade-up" style="animation-delay: 0.3s;">
+                    <div class="stat-card text-center py-3" style="border-left-color: var(--x1-color);">
+                        <p class="text-muted small mb-1 fw-bold tracking-wider">GALAT AKHIR</p>
+                        <h4 class="fw-bold mb-0 text-dark" id="errRes">-</h4>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modern-card flex-grow-1 animate-fade-up" style="animation-delay: 0.4s;">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h5 class="fw-bold text-dark m-0">Grafik Konvergensi Variabel</h5>
+                    <span class="badge text-dark border custom-container-bg" style="border-color: var(--border-color) !important;"><i class="bi bi-activity me-1" style="color: var(--primary);"></i> Live Chart</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="chartJacobi"></canvas>
+                </div>
+
+                <div class="mt-4 p-4 rounded-4 border custom-container-bg d-flex justify-content-between align-items-center" style="border-color: var(--border-color) !important;">
+                    <div>
+                        <h6 class="fw-bold text-muted mb-2 fs-6">Solusi Akhir Ditemukan:</h6>
+                        <div class="fs-5 font-monospace fw-bold text-dark" id="finalSolution"></div>
+                    </div>
+                    <i class="bi bi-check-circle-fill" style="color: var(--primary); font-size: 3rem; opacity: 0.2;"></i>
+                </div>
+                
+                <div class="row mt-5">
+                    <div class="col-lg-6 mb-4 mb-lg-0">
+                        <h6 class="fw-bold mb-3 d-flex align-items-center gap-2 text-dark">
+                            <i class="bi bi-table" style="color: var(--primary);"></i> Tabel Log Iterasi
+                        </h6>
+                        <div class="table-responsive scrollable-box">
+                            <table class="table table-hover text-center align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>K</th>
+                                        <th style="color: var(--x1-color);">x₁</th>
+                                        <th style="color: var(--x2-color);">x₂</th>
+                                        <th style="color: var(--x3-color);">x₃</th>
+                                        <th>Galat Max</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-6">
+                        <h6 class="fw-bold mb-3 d-flex align-items-center gap-2 text-dark">
+                            <i class="bi bi-list-ol" style="color: var(--primary);"></i> Detail Perhitungan
+                        </h6>
+                        <div class="p-3 rounded-4 border scrollable-box custom-container-bg" style="border-color: var(--border-color) !important; max-height: 400px; overflow-y: auto;" id="calcSteps">
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let convergenceChart = null;
+
+    const updateEquationPreview = () => {
+        const ids = [
+            ['a00','a01','a02','b0'],
+            ['a10','a11','a12','b1'],
+            ['a20','a21','a22','b2']
+        ];
+        const badges = ['eq-badge-1','eq-badge-2','eq-badge-3'];
+        const labels = ['Persamaan 1','Persamaan 2','Persamaan 3'];
+        const vars = ['x₁','x₂','x₃'];
+
+        let html = '';
+        ids.forEach((row, i) => {
+            const coeffs = row.slice(0,3).map(id => parseFloat(document.getElementById(id).value));
+            const b = parseFloat(document.getElementById(row[3]).value);
+            let terms = '';
+            let isFirst = true;
+            coeffs.forEach((c, j) => {
+                if (!isNaN(c) && c !== 0) {
+                    const absC = Math.abs(c);
+                    const coefStr = absC === 1 ? '' : absC;
+                    const sign = c < 0 ? (isFirst ? '−' : ' − ') : (isFirst ? '' : ' + ');
+                    terms += sign + '<strong>' + coefStr + vars[j] + '</strong>';
+                    isFirst = false;
+                }
+            });
+            if (!terms) terms = '<span class="text-muted">0</span>';
+            const bStr = isNaN(b) ? '?' : b;
+            html += '<div class="eq-preview-box"><div class="eq-line"><span class="eq-badge ' + badges[i] + '">' + labels[i] + '</span><span>' + terms + ' = <strong style="color:var(--primary)">' + bStr + '</strong></span></div></div>';
+        });
+        document.getElementById('eqPreview').innerHTML = html;
+    };
+
+    const getMatrixInput = () => {
+        let A = [
+            [parseFloat(document.getElementById('a00').value), parseFloat(document.getElementById('a01').value), parseFloat(document.getElementById('a02').value)],
+            [parseFloat(document.getElementById('a10').value), parseFloat(document.getElementById('a11').value), parseFloat(document.getElementById('a12').value)],
+            [parseFloat(document.getElementById('a20').value), parseFloat(document.getElementById('a21').value), parseFloat(document.getElementById('a22').value)]
+        ];
+        let B = [
+            parseFloat(document.getElementById('b0').value),
+            parseFloat(document.getElementById('b1').value),
+            parseFloat(document.getElementById('b2').value)
+        ];
+        let X0 = [
+            parseFloat(document.getElementById('x0_1').value),
+            parseFloat(document.getElementById('x0_2').value),
+            parseFloat(document.getElementById('x0_3').value)
+        ];
+        return { A, B, X0 };
+    };
+
+    const isDiagonallyDominant = (A) => {
+        for (let i = 0; i < A.length; i++) {
+            let sum = 0;
+            for (let j = 0; j < A.length; j++) {
+                if (i !== j) sum += Math.abs(A[i][j]);
+            }
+            if (Math.abs(A[i][i]) < sum) return false;
+        }
+        return true;
+    };
+
+    const handleCalculate = () => {
+        const btn = document.getElementById('btnEksekusi');
+        const spinner = document.getElementById('loadingSpinner');
+        const icon = btn.querySelector('.bi-magic');
+        const text = btn.querySelector('span');
+
+        icon.classList.add('d-none');
+        spinner.classList.remove('d-none');
+        text.innerText = 'Menghitung...';
+        btn.disabled = true;
+
+        setTimeout(() => {
+            runJacobi();
+            icon.classList.remove('d-none');
+            spinner.classList.add('d-none');
+            text.innerText = 'Jalankan Analisis';
+            btn.disabled = false;
+        }, 600);
+    };
+
+    const fA = (val) => val < 0 ? `(${val})` : val;
+    const fx = (val) => val < 0 ? `(${val.toFixed(4)})` : val.toFixed(4);
+
+    const runJacobi = () => {
+        const errAlert = document.getElementById('errorAlert');
+        const warnAlert = document.getElementById('warningAlert');
+        errAlert.classList.add('d-none');
+        warnAlert.classList.add('d-none');
+
+        const resultArea = document.getElementById('resultArea');
+        resultArea.classList.remove('d-none');
+        resultArea.style.animation = 'none';
+        resultArea.offsetHeight; 
+        resultArea.style.animation = null;
+
+        try {
+            const { A, B, X0 } = getMatrixInput();
+            const tol = parseFloat(document.getElementById('tolInput').value);
+            const maxIter = parseInt(document.getElementById('iterInput').value);
+
+            for(let i=0; i<3; i++) {
+                if(A[i][i] === 0) throw new Error(`Elemen diagonal A[${i}][${i}] tidak boleh nol.`);
+            }
+
+            if (!isDiagonallyDominant(A)) {
+                warnAlert.innerHTML = '<i class="bi bi-info-circle-fill me-1"></i> Catatan: Matriks tidak dominan diagonal secara ketat. Iterasi mungkin melambat atau divergen.';
+                warnAlert.classList.remove('d-none');
+            }
+
+            let x = [...X0];
+            let dataLog = [{ iter: 0, x: [...x], err: '-' }];
+            let success = false;
+            let finalErr = 0;
+            let currentIter = 0;
+            let stepsHtmlString = '';
+
+            for (let k = 1; k <= maxIter; k++) {
+                let xNew = [0, 0, 0];
+                let maxErr = 0;
+
+                for (let i = 0; i < 3; i++) {
+                    let sum = 0;
+                    for (let j = 0; j < 3; j++) {
+                        if (i !== j) sum += A[i][j] * x[j];
+                    }
+                    xNew[i] = (B[i] - sum) / A[i][i];
+                    let err = Math.abs(xNew[i] - x[i]);
+                    if (err > maxErr) maxErr = err;
+                }
+
+                stepsHtmlString += `
+                <div class="step-card">
+                    <h6 class="fw-bold mb-2" style="color: var(--primary);">Iterasi ${k}</h6>
+                    <div class="font-monospace text-dark" style="font-size: 0.85rem; line-height: 1.6;">
+                        <div class="mb-1"><span style="color: var(--x1-color); font-weight: bold;">x₁</span> = [${B[0]} - ${fA(A[0][1])}×${fx(x[1])} - ${fA(A[0][2])}×${fx(x[2])}] / ${A[0][0]} = <strong>${xNew[0].toFixed(5)}</strong></div>
+                        <div class="mb-1"><span style="color: var(--x2-color); font-weight: bold;">x₂</span> = [${B[1]} - ${fA(A[1][0])}×${fx(x[0])} - ${fA(A[1][2])}×${fx(x[2])}] / ${A[1][1]} = <strong>${xNew[1].toFixed(5)}</strong></div>
+                        <div class="mb-1"><span style="color: var(--x3-color); font-weight: bold;">x₃</span> = [${B[2]} - ${fA(A[2][0])}×${fx(x[0])} - ${fA(A[2][1])}×${fx(x[1])}] / ${A[2][2]} = <strong>${xNew[2].toFixed(5)}</strong></div>
+                        <div class="mt-2 text-muted" style="font-size: 0.8rem;">Galat Maks: ${maxErr.toExponential(4)}</div>
+                    </div>
+                </div>`;
+
+                dataLog.push({ iter: k, x: [...xNew], err: maxErr });
+                x = [...xNew];
+                finalErr = maxErr;
+                currentIter = k;
+
+                if(!isFinite(maxErr) || maxErr > 1e10) {
+                    throw new Error("Persamaan divergen parah. Matriks koefisien tidak mendukung metode Jacobi.");
+                }
+
+                if (maxErr <= tol) {
+                    success = true;
+                    break;
+                }
+            }
+
+            document.getElementById('calcSteps').innerHTML = stepsHtmlString;
+            renderUI(success, dataLog, currentIter, finalErr, x);
+
+        } catch (e) {
+            errAlert.innerText = e.message;
+            errAlert.classList.remove('d-none');
+            document.getElementById('emptyState').classList.remove('d-none');
+            document.getElementById('resultArea').classList.add('d-none');
+        }
+    };
+
+    const renderUI = (success, dataLog, iterCount, finalErr, rootX) => {
+        document.getElementById('emptyState').classList.add('d-none');
+
+        const statEl = document.getElementById('statusRes');
+        statEl.innerHTML = success
+            ? '<i class="bi bi-check-circle-fill me-1" style="color: var(--primary);"></i> <span style="color: var(--primary);">Konvergen</span>'
+            : '<i class="bi bi-x-circle-fill me-1" style="color: var(--x1-color);"></i> <span style="color: var(--x1-color);">Batas Iterasi</span>';
+        statEl.className = `fw-bold mb-0 fs-4`;
+        
+        document.getElementById('iterRes').innerText = iterCount;
+        document.getElementById('errRes').innerText = finalErr !== '-' ? finalErr.toExponential(4) : '-';
+        
+        const fmtd = n => (Math.round(n * 1000000) / 1000000);
+        document.getElementById('finalSolution').innerHTML = 
+            `<span style="color:var(--x1-color)">x₁ = ${fmtd(rootX[0])}</span> <span class="text-muted mx-2">|</span> 
+             <span style="color:var(--x2-color)">x₂ = ${fmtd(rootX[1])}</span> <span class="text-muted mx-2">|</span> 
+             <span style="color:var(--x3-color)">x₃ = ${fmtd(rootX[2])}</span>`;
+
+        let tableHtml = '';
+        dataLog.forEach((row, idx) => {
+            const isLast = idx === dataLog.length - 1;
+            const errStr = row.err === '-' ? '<span class="text-muted">-</span>' : row.err.toExponential(4);
+            tableHtml += `<tr class="${isLast ? 'row-success' : ''}">
+                <td class="fw-bold text-muted" style="background-color: transparent;">${row.iter}</td>
+                <td>${row.x[0].toFixed(5)}</td>
+                <td>${row.x[1].toFixed(5)}</td>
+                <td>${row.x[2].toFixed(5)}</td>
+                <td>${errStr}</td>
+            </tr>`;
+        });
+        document.getElementById('tableBody').innerHTML = tableHtml;
+        renderChart(dataLog);
+    };
+
+    const renderChart = (data) => {
+        if (convergenceChart) convergenceChart.destroy();
+
+        const labels = data.map(d => `Iter ${d.iter}`);
+        const dataX1 = data.map(d => d.x[0]);
+        const dataX2 = data.map(d => d.x[1]);
+        const dataX3 = data.map(d => d.x[2]);
+
+        const ctx = document.getElementById('chartJacobi').getContext('2d');
+        convergenceChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    { label: 'x₁ (Variabel 1)', data: dataX1, borderColor: '#DC2626', backgroundColor: 'rgba(220, 38, 38, 0.08)', tension: 0.4, borderWidth: 3, pointRadius: 4, pointHoverRadius: 6, fill: true },
+                    { label: 'x₂ (Variabel 2)', data: dataX2, borderColor: '#0891B2', backgroundColor: 'rgba(8, 145, 178, 0.08)', tension: 0.4, borderWidth: 3, pointRadius: 4, pointHoverRadius: 6, fill: true },
+                    { label: 'x₃ (Variabel 3)', data: dataX3, borderColor: '#D97706', backgroundColor: 'rgba(217, 119, 6, 0.08)', tension: 0.4, borderWidth: 3, pointRadius: 4, pointHoverRadius: 6, fill: true }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                animation: { duration: 1500, easing: 'easeOutQuart' },
+                scales: {
+                    x: { ticks: { color: '#64748B' }, grid: { display: false } },
+                    y: { ticks: { color: '#64748B' }, grid: { color: '#E2E8F0', borderDash: [5, 5] }, title: { display: true, text: 'Pergerakan Nilai', color: '#64748B', font: { weight: 'bold' } } }
+                },
+                plugins: {
+                    legend: { position: 'top', labels: { color: '#1E293B', usePointStyle: true, font: { weight: 'bold', family: "'Plus Jakarta Sans', sans-serif" }, padding: 20 } },
+                    tooltip: { backgroundColor: 'rgba(255, 255, 255, 0.97)', titleColor: '#1E293B', bodyColor: '#64748B', titleFont: { size: 13, family: "'Plus Jakarta Sans', sans-serif" }, bodyFont: { size: 13, family: "'JetBrains Mono', monospace" }, padding: 12, cornerRadius: 8, borderColor: '#CBD5E1', borderWidth: 1 }
+                }
+            }
+        });
+    };
+
+    window.addEventListener('DOMContentLoaded', updateEquationPreview);
+</script>
+
+</body>
+</html>
